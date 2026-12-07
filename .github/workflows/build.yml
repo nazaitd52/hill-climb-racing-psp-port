@@ -202,6 +202,78 @@ jobs:
               d.line((17,54,159,54),fill=(255,255,255,75),width=2)
               return im
 
+          def make_vehicle_preview(name):
+              low=name.lower()
+              im=Image.new("RGBA",(220,132),(0,0,0,0)); d=ImageDraw.Draw(im)
+              styles=[("motocross",(225,65,35,255)),("monster",(55,125,205,255)),("racecar",(210,45,45,255)),("tractor",(70,145,55,255)),("van",(235,185,55,255)),("quad",(210,105,35,255)),("bus",(225,185,45,255)),("onewheeler",(95,145,185,255)),("screw",(115,145,75,255)),("jeep",(205,82,35,255))]
+              kind,color=next(((k,v) for k,v in styles if k in low),styles[-1])
+              dark=(35,38,42,255); glass=(120,190,215,255); tire=(25,28,32,255)
+              def wheel(x,y,r):
+                  d.ellipse((x-r,y-r,x+r,y+r),fill=tire,outline=(10,12,15,255),width=3)
+                  d.ellipse((x-r*.55,y-r*.55,x+r*.55,y+r*.55),fill=(145,155,160,255),outline=(55,60,65,255),width=3)
+              if kind=="motocross":
+                  wheel(55,99,23); wheel(166,99,23)
+                  d.line((55,99,92,65,132,99,166,99),fill=dark,width=7)
+                  d.line((92,65,118,61,137,80),fill=color,width=11)
+                  d.polygon([(90,60),(111,46),(139,55),(128,69)],fill=color,outline=dark)
+              elif kind=="onewheeler":
+                  wheel(110,91,36); d.rounded_rectangle((91,20,129,61),radius=10,fill=color,outline=dark,width=4)
+                  d.ellipse((96,12,124,39),fill=(240,185,135,255),outline=dark,width=3)
+              else:
+                  r=34 if kind=="monster" else (27 if kind=="tractor" else 23)
+                  wheel(62,100,r); wheel(163,100,r)
+                  if kind=="racecar":
+                      d.polygon([(24,82),(37,57),(78,45),(142,48),(190,70),(198,86),(24,90)],fill=color,outline=dark)
+                      d.polygon([(73,52),(91,34),(142,36),(164,55)],fill=glass,outline=dark)
+                  elif kind=="tractor":
+                      d.rectangle((30,62,151,91),fill=color,outline=dark,width=4)
+                      d.rectangle((104,35,148,65),fill=color,outline=dark,width=4)
+                      d.rectangle((111,41,141,59),fill=glass,outline=dark,width=2)
+                  elif kind=="bus":
+                      d.rounded_rectangle((22,37,194,88),radius=9,fill=color,outline=dark,width=4)
+                      for x in range(34,180,28): d.rectangle((x,46,x+20,66),fill=glass,outline=dark,width=2)
+                  elif kind=="van":
+                      d.rounded_rectangle((24,43,190,89),radius=8,fill=color,outline=dark,width=4)
+                      d.polygon([(111,44),(132,28),(171,28),(185,45)],fill=glass,outline=dark)
+                  elif kind=="quad":
+                      d.polygon([(38,66),(65,49),(137,49),(180,68),(188,84),(32,86)],fill=color,outline=dark)
+                      d.ellipse((92,45,131,69),fill=(65,75,80,255),outline=dark,width=3)
+                  elif kind=="screw":
+                      d.rounded_rectangle((28,51,183,83),radius=12,fill=color,outline=dark,width=4)
+                      d.polygon([(70,51),(93,25),(137,25),(157,52)],fill=glass,outline=dark)
+                      d.line((50,92,177,92),fill=(125,135,145,255),width=6)
+                  else:
+                      d.rounded_rectangle((25,51,190,87),radius=10,fill=color,outline=dark,width=4)
+                      d.polygon([(60,51),(82,29),(137,29),(158,52)],fill=glass,outline=dark,width=3)
+                      d.line((109,30,109,51),fill=dark,width=3)
+              return im.crop(im.getbbox())
+
+          def make_upgrade_icon(name):
+              low=name.lower()
+              im=Image.new("RGBA",(72,72),(0,0,0,0)); d=ImageDraw.Draw(im)
+              d.ellipse((3,3,69,69),fill=(24,48,60,245),outline=(245,218,155,255),width=3)
+              gold=(250,190,55,255); silver=(205,215,220,255); dark=(38,45,50,255)
+              if "engine" in low:
+                  d.rectangle((17,27,54,52),fill=(185,65,35,255),outline=dark,width=3); d.rectangle((23,18,47,29),fill=silver,outline=dark,width=2)
+                  d.line((35,17,35,9),fill=gold,width=5)
+              elif "suspension" in low:
+                  d.line((17,18,55,54),fill=silver,width=7)
+                  for x,y in [(22,22),(29,29),(36,36),(43,43),(50,50)]: d.line((x-5,y+5,x+5,y-5),fill=gold,width=3)
+              elif "tires" in low:
+                  d.ellipse((16,12,56,60),fill=dark,outline=silver,width=4); d.ellipse((26,23,46,49),fill=silver,outline=dark,width=3)
+              elif "fuel" in low:
+                  d.rounded_rectangle((23,13,49,59),radius=5,fill=(195,45,35,255),outline=dark,width=3); d.rectangle((28,8,44,16),fill=silver,outline=dark,width=2)
+                  d.text((29,27),"F",fill=(255,245,220,255))
+              elif "awd" in low:
+                  d.line((13,36,59,36),fill=gold,width=6); d.ellipse((9,25,27,43),fill=silver,outline=dark,width=2); d.ellipse((45,25,63,43),fill=silver,outline=dark,width=2)
+              elif "bike" in low or "rotation" in low:
+                  d.arc((12,12,60,60),20,320,fill=gold,width=6); d.polygon([(49,12),(62,15),(54,27)],fill=gold)
+              elif "downforce" in low:
+                  d.polygon([(36,12),(17,48),(55,48)],fill=silver,outline=dark); d.line((36,18,36,61),fill=gold,width=5)
+              else:
+                  d.ellipse((16,16,56,56),fill=gold,outline=dark,width=3); d.line((36,8,36,64),fill=silver,width=4)
+              return im
+
           def make_logo():
               im=Image.new("RGBA",(480,136),(0,0,0,0)); d=ImageDraw.Draw(im)
               font=load_bold_font(48)
@@ -292,6 +364,10 @@ jobs:
                   im = terrain_tile(name)
               elif low == "coin-icon.png":
                   im = make_coin()
+              elif low.startswith("car-icon-"):
+                  im = make_vehicle_preview(low)
+              elif low.startswith("mainmenuupgrade"):
+                  im = make_upgrade_icon(low)
               elif low == "driver-head.png":
                   im = make_driver_head()
               elif low == "driver-body.png":
