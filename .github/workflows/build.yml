@@ -38,6 +38,83 @@ jobs:
           echo "===== TOP LEVEL =====" >> diagnostics/key-files.txt
           ls -la "$SRC" >> diagnostics/key-files.txt
 
+      - name: Generate original placeholder game assets
+        run: |
+          set -eux
+          cd "$SRC"
+          cat > tools/generate_placeholder_assets.py <<'PY'
+          import configparser, os, re, wave, struct
+          from PIL import Image, ImageDraw
+          import convert_assets
+          out = "assets"
+          os.makedirs(out, exist_ok=True)
+          stages = configparser.ConfigParser()
+          stages.read("config/stages.cfg")
+          vehicles = configparser.ConfigParser()
+          vehicles.read("config/vehicles.cfg")
+          names = set()
+          for section in stages.sections():
+              for key, value in stages.items(section):
+                  if key.endswith("_texture") and value.strip():
+                      names.add(value.strip().replace("assets/", "", 1))
+          for section in vehicles.sections():
+              for key, value in vehicles.items(section):
+                  if "texture" in key and value.strip():
+                      names.add(value.strip().replace("assets/", "", 1))
+          names.update(["fuel-icon-battery.png","driver-head.png","driver-body.png","factoryline-end.png",
+                        "coin-icon.png","fuel-icon.png","icon-previous.png","icon-next.png",
+                        "icon-start.png","icon-lock.png","icon-restart.png","car-icon-jeep.png"])
+          for stage in stages.sections():
+              alias = {"mountain":"cliffs","mudpool":"mud","arcticcave":"arctic-cave"}.get(stage,stage)
+              names.add("stage-icon-"+alias+".png")
+              names.add("lowres-stage-icon-"+alias+".png")
+          # Add image names explicitly referenced by game source.
+          for root, _, files in os.walk("src"):
+              for fn in files:
+                  if fn.endswith((".cpp",".h")):
+                      text = open(os.path.join(root,fn),encoding="utf-8",errors="ignore").read()
+                      names.update(re.findall(r'assets/([^"\\s]+\\.png)',text))
+          for name in sorted(names):
+              path = os.path.join(out,name)
+              if os.path.exists(path): continue
+              os.makedirs(os.path.dirname(path),exist_ok=True)
+              w,h = (256,128) if any(k in name for k in ("sky","bg-","background")) else (128,64)
+              im=Image.new("RGBA",(w,h),(100,170,220,255))
+              d=ImageDraw.Draw(im)
+              low=name.lower()
+              if "ground" in low or "surface" in low:
+                  im=Image.new("RGBA",(w,h),(116,86,55,255)); d=ImageDraw.Draw(im)
+                  d.rectangle((0,0,w,8),fill=(83,151,66,255))
+                  for x in range(0,w,16): d.rectangle((x,10,x+7,h),fill=(132,99,61,255))
+              elif "wheel" in low or "tire" in low:
+                  d.ellipse((8,4,56,52),fill=(30,30,30,255),outline=(170,170,170,255),width=5)
+                  d.ellipse((23,19,41,37),fill=(110,110,110,255))
+              elif "car" in low or "vehicle" in low:
+                  d.rounded_rectangle((8,18,116,52),radius=8,fill=(220,90,35,255),outline=(35,35,35,255),width=3)
+                  d.rectangle((36,3,83,24),fill=(80,170,220,255))
+                  for x in (24,91): d.ellipse((x-12,40,x+12,64),fill=(25,25,25,255),outline=(190,190,190,255),width=3)
+              elif "icon" in low:
+                  d.rounded_rectangle((5,5,w-5,h-5),radius=12,fill=(55,135,70,255),outline=(255,255,255,255),width=3)
+                  d.text((12,h//2-5),name[:18],fill=(255,255,255,255))
+              else:
+                  d.rectangle((0,h//2,w,h),fill=(83,151,66,255))
+                  d.ellipse((w//3, h//3,w//3+20,h//3+20),fill=(255,230,100,255))
+              im.save(path)
+              convert_assets.convert_image_to_tex(path,os.path.splitext(path)[0]+".tex")
+          # Supply valid short silent WAV files where configured music/SFX is absent.
+          audio=os.path.join(out,"audio"); os.makedirs(audio,exist_ok=True)
+          for section in stages.sections():
+              music=stages.get(section,"music",fallback="").replace("assets/","")
+              if music:
+                  stem=os.path.splitext(os.path.basename(music))[0]
+                  p=os.path.join(audio,stem+".wav")
+                  if not os.path.exists(p):
+                      with wave.open(p,"wb") as f:
+                          f.setnchannels(1); f.setsampwidth(2); f.setframerate(22050); f.writeframes(b"\\x00\\x00"*2205)
+          print("Generated",len(names),"original placeholder PNG/TEX assets")
+          PY
+          python3 tools/generate_placeholder_assets.py
+          python3 tools/convert_assets.py --help
       - name: Build PSP game
         run: |
           set -eux
