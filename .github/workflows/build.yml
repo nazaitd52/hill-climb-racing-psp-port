@@ -255,7 +255,7 @@ jobs:
                   lines.append(f"char id={code} x={x} y={y} width={gw} height={gh} xoffset={bb[0]} yoffset={max(0,bb[1])} xadvance={adv} page=0 chnl=15")
               os.makedirs("assets/fonts",exist_ok=True)
               atlas.save("assets/fonts/gamefont_0.png")
-              desc="\\n".join(lines)+"\\n"
+              desc=chr(10).join(lines)+chr(10)
               open("assets/fonts/gamefont.fnt","w",encoding="utf-8").write(desc)
               open("assets/fonts/gamefont_lowres.fnt","w",encoding="utf-8").write(desc)
               atlas.save("assets/fonts/gamefont_lowres_0.png")
