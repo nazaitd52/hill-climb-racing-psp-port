@@ -38,14 +38,16 @@ jobs:
           echo "===== TOP LEVEL =====" >> diagnostics/key-files.txt
           ls -la "$SRC" >> diagnostics/key-files.txt
 
-      - name: Generate original placeholder game assets
+      - name: Generate improved original PSP graphics
         run: |
           set -eux
           cd "$SRC"
           cat > tools/generate_placeholder_assets.py <<'PY'
-          import configparser, os, re, wave, struct
+          import configparser, os, re, wave, random, math
           from PIL import Image, ImageDraw
           import convert_assets
+
+          random.seed(42)
           out = "assets"
           os.makedirs(out, exist_ok=True)
           stages = configparser.ConfigParser()
@@ -61,47 +63,161 @@ jobs:
               for key, value in vehicles.items(section):
                   if "texture" in key and value.strip():
                       names.add(value.strip().replace("assets/", "", 1))
-          names.update(["fuel-icon-battery.png","driver-head.png","driver-body.png","factoryline-end.png",
-                        "coin-icon.png","fuel-icon.png","icon-previous.png","icon-next.png",
-                        "icon-start.png","icon-lock.png","icon-restart.png","car-icon-jeep.png"])
+          names.update([
+              "fuel-icon-battery.png", "driver-head.png", "driver-body.png",
+              "factoryline-end.png", "coin-icon.png", "fuel-icon.png",
+              "fuel-warning.png", "icon-previous.png", "icon-next.png",
+              "icon-start.png", "icon-lock.png", "icon-restart.png",
+              "car-icon-jeep.png", "sky-bg.png", "sky-bg-cave.png",
+              "sky-bg-mars.png", "sky-bg-forest.png", "sky-bg-cliffs.png",
+              "sky-bg-mud.png", "highway-sky-bg.png", "moon-bg.png"
+          ])
           for stage in stages.sections():
-              alias = {"mountain":"cliffs","mudpool":"mud","arcticcave":"arctic-cave"}.get(stage,stage)
-              names.add("stage-icon-"+alias+".png")
-              names.add("lowres-stage-icon-"+alias+".png")
-          # Add image names explicitly referenced by game source.
+              alias = {"mountain":"cliffs", "mudpool":"mud", "arcticcave":"arctic-cave"}.get(stage, stage)
+              names.add("stage-icon-" + alias + ".png")
+              names.add("lowres-stage-icon-" + alias + ".png")
           for root, _, files in os.walk("src"):
               for fn in files:
-                  if fn.endswith((".cpp",".h")):
-                      text = open(os.path.join(root,fn),encoding="utf-8",errors="ignore").read()
-                      names.update(re.findall(r'assets/([^"\\s]+\\.png)',text))
-          for name in sorted(names):
-              path = os.path.join(out,name)
-              if os.path.exists(path): continue
-              os.makedirs(os.path.dirname(path),exist_ok=True)
-              w,h = (256,128) if any(k in name for k in ("sky","bg-","background")) else (128,64)
-              im=Image.new("RGBA",(w,h),(100,170,220,255))
-              d=ImageDraw.Draw(im)
-              low=name.lower()
-              if "ground" in low or "surface" in low:
-                  im=Image.new("RGBA",(w,h),(116,86,55,255)); d=ImageDraw.Draw(im)
-                  d.rectangle((0,0,w,8),fill=(83,151,66,255))
-                  for x in range(0,w,16): d.rectangle((x,10,x+7,h),fill=(132,99,61,255))
-              elif "wheel" in low or "tire" in low:
-                  d.ellipse((8,4,56,52),fill=(30,30,30,255),outline=(170,170,170,255),width=5)
-                  d.ellipse((23,19,41,37),fill=(110,110,110,255))
-              elif "car" in low or "vehicle" in low:
-                  d.rounded_rectangle((8,18,116,52),radius=8,fill=(220,90,35,255),outline=(35,35,35,255),width=3)
-                  d.rectangle((36,3,83,24),fill=(80,170,220,255))
-                  for x in (24,91): d.ellipse((x-12,40,x+12,64),fill=(25,25,25,255),outline=(190,190,190,255),width=3)
-              elif "icon" in low:
-                  d.rounded_rectangle((5,5,w-5,h-5),radius=12,fill=(55,135,70,255),outline=(255,255,255,255),width=3)
-                  d.text((12,h//2-5),name[:18],fill=(255,255,255,255))
+                  if fn.endswith((".cpp", ".h")):
+                      src = open(os.path.join(root, fn), encoding="utf-8", errors="ignore").read()
+                      names.update(re.findall(r'assets/([^"\s]+\.png)', src))
+
+          def gradient_bg(name):
+              w, h = 256, 128
+              low = name.lower()
+              if "moon" in low:
+                  top, bottom = (8, 12, 35), (45, 50, 90)
+              elif "mars" in low:
+                  top, bottom = (34, 65, 145), (235, 115, 65)
+              elif "cave" in low:
+                  top, bottom = (15, 20, 35), (65, 60, 75)
+              elif "forest" in low:
+                  top, bottom = (90, 165, 220), (205, 225, 175)
+              elif "mud" in low:
+                  top, bottom = (85, 145, 170), (185, 195, 145)
+              elif "highway" in low:
+                  top, bottom = (65, 155, 225), (255, 190, 115)
               else:
-                  d.rectangle((0,h//2,w,h),fill=(83,151,66,255))
-                  d.ellipse((w//3, h//3,w//3+20,h//3+20),fill=(255,230,100,255))
+                  top, bottom = (80, 165, 230), (245, 220, 165)
+              im = Image.new("RGBA", (w, h))
+              p = im.load()
+              for y in range(h):
+                  t = y / float(h - 1)
+                  c = tuple(int(top[i] * (1-t) + bottom[i] * t) for i in range(3)) + (255,)
+                  for x in range(w): p[x, y] = c
+              d = ImageDraw.Draw(im)
+              if "moon" not in low and "cave" not in low:
+                  d.ellipse((185, 13, 213, 41), fill=(255, 235, 160, 255))
+                  for cx, cy in [(28,25),(88,17),(145,34)]:
+                      d.ellipse((cx,cy,cx+28,cy+9), fill=(255,255,255,125))
+                      d.ellipse((cx+8,cy-4,cx+25,cy+9), fill=(255,255,255,125))
+              if "moon" in low:
+                  for x,y,r in [(40,30,2),(110,18,2),(225,54,1),(175,78,2),(70,90,1)]:
+                      d.ellipse((x-r,y-r,x+r,y+r), fill=(255,255,230,220))
+              far = (70,105,125,255) if "moon" not in low else (55,55,80,255)
+              near = (55,100,75,255) if "forest" in low else (95,115,105,255)
+              d.polygon([(0,90),(35,52),(70,86),(110,45),(160,88),(205,55),(256,91),(256,128),(0,128)], fill=far)
+              d.polygon([(0,108),(45,78),(82,105),(130,70),(180,109),(220,80),(256,105),(256,128),(0,128)], fill=near)
+              if "forest" in low:
+                  for x in range(12,256,38):
+                      d.polygon([(x,88),(x-10,112),(x+10,112)], fill=(30,85,55,255))
+                      d.rectangle((x-2,108,x+2,125), fill=(90,65,40,255))
+              return im
+
+          def terrain_tile(name):
+              w, h = 256, 64
+              low = name.lower()
+              if "arctic" in low: base, top = (145,165,180,255), (220,235,240,255)
+              elif "moon" in low: base, top = (85,82,92,255), (135,130,140,255)
+              elif "mars" in low: base, top = (145,75,48,255), (210,125,75,255)
+              elif "desert" in low: base, top = (175,125,65,255), (220,180,95,255)
+              elif "mud" in low: base, top = (90,75,55,255), (120,100,65,255)
+              elif "forest" in low: base, top = (95,80,55,255), (75,135,55,255)
+              else: base, top = (115,85,55,255), (75,145,55,255)
+              im = Image.new("RGBA", (w,h), base)
+              d = ImageDraw.Draw(im)
+              d.rectangle((0,0,w,9), fill=top)
+              for x in range(0,w,8):
+                  y = random.randint(1,7)
+                  d.line((x,y,x+random.randint(2,7),y), fill=(225,220,165,220), width=1)
+              for _ in range(90):
+                  x, y = random.randrange(w), random.randrange(12,h)
+                  r = random.choice([1,1,2])
+                  col = (70,65,55,255) if "arctic" not in low else (190,205,210,255)
+                  d.ellipse((x-r,y-r,x+r,y+r), fill=col)
+              return im
+
+          def make_coin():
+              im = Image.new("RGBA",(40,40),(0,0,0,0)); d=ImageDraw.Draw(im)
+              d.ellipse((3,3,37,37), fill=(160,95,15,255), outline=(255,225,95,255), width=3)
+              d.ellipse((7,7,33,33), fill=(255,195,35,255), outline=(255,245,165,255), width=2)
+              d.ellipse((11,9,21,17), fill=(255,235,130,255))
+              d.text((15,12),"$",fill=(160,95,15,255))
+              return im
+
+          def make_driver_head():
+              im=Image.new("RGBA",(40,40),(0,0,0,0)); d=ImageDraw.Draw(im)
+              d.ellipse((5,4,35,36),fill=(238,180,125,255),outline=(80,45,30,255),width=2)
+              d.pieslice((4,1,36,30),180,360,fill=(220,55,35,255),outline=(80,35,25,255))
+              d.rectangle((8,17,32,22),fill=(50,80,105,255))
+              d.ellipse((23,18,26,21),fill=(255,255,255,255))
+              return im
+
+          def make_driver_body():
+              im=Image.new("RGBA",(48,64),(0,0,0,0)); d=ImageDraw.Draw(im)
+              d.rounded_rectangle((10,5,38,44),radius=9,fill=(220,55,35,255),outline=(70,40,30,255),width=2)
+              d.line((15,40,8,60),fill=(45,55,75,255),width=7)
+              d.line((33,40,40,60),fill=(45,55,75,255),width=7)
+              d.line((13,15,2,34),fill=(238,180,125,255),width=6)
+              d.line((35,15,46,32),fill=(238,180,125,255),width=6)
+              return im
+
+          def make_vehicle(name):
+              im=Image.new("RGBA",(144,88),(0,0,0,0)); d=ImageDraw.Draw(im)
+              low=name.lower()
+              if "tire" in low or "wheel" in low:
+                  d.ellipse((8,8,80,80),fill=(25,27,30,255),outline=(100,105,110,255),width=5)
+                  d.ellipse((27,27,61,61),fill=(155,160,165,255),outline=(55,60,65,255),width=3)
+              else:
+                  d.rounded_rectangle((8,30,136,66),radius=10,fill=(205,75,35,255),outline=(45,40,35,255),width=3)
+                  d.polygon([(34,30),(53,8),(100,8),(119,30)],fill=(65,145,190,255),outline=(45,40,35,255))
+                  d.line((76,9,76,30),fill=(45,40,35,255),width=3)
+                  for x in (34,111):
+                      d.ellipse((x-15,53,x+15,83),fill=(25,25,28,255),outline=(180,180,180,255),width=3)
+                      d.ellipse((x-6,62,x+6,74),fill=(120,125,130,255))
+              return im
+
+          for name in sorted(names):
+              path = os.path.join(out, name)
+              if os.path.exists(path): continue
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              low = name.lower()
+              if "sky" in low or "bg-" in low or low.endswith("-bg.png") or low == "moon-bg.png":
+                  im = gradient_bg(name)
+              elif "ground" in low or "surface" in low:
+                  im = terrain_tile(name)
+              elif low == "coin-icon.png":
+                  im = make_coin()
+              elif low == "driver-head.png":
+                  im = make_driver_head()
+              elif low == "driver-body.png":
+                  im = make_driver_body()
+              elif "tire" in low or "wheel" in low or "car-" in low or low in ("car.png","vehicle.png","bike-motocross.png"):
+                  im = make_vehicle(name)
+              elif "icon" in low or "button" in low:
+                  im=Image.new("RGBA",(64,48),(0,0,0,0)); d=ImageDraw.Draw(im)
+                  d.rounded_rectangle((3,3,61,45),radius=10,fill=(40,125,65,235),outline=(255,255,255,255),width=3)
+                  d.ellipse((20,12,44,36),fill=(255,205,45,255),outline=(255,245,170,255),width=2)
+              else:
+                  im=Image.new("RGBA",(96,48),(0,0,0,0)); d=ImageDraw.Draw(im)
+                  d.rounded_rectangle((3,3,93,45),radius=8,fill=(60,130,80,220),outline=(240,240,240,255),width=2)
+              # Trim transparent margins on object sprites; keep seamless world tiles full-size.
+              if im.mode == "RGBA" and not ("ground" in low or "surface" in low or "sky" in low or "bg-" in low):
+                  bbox = im.getbbox()
+                  if bbox: im = im.crop(bbox)
               im.save(path)
-              convert_assets.convert_image_to_tex(path,os.path.splitext(path)[0]+".tex")
-          # Supply valid short silent WAV files where configured music/SFX is absent.
+              convert_assets.convert_image_to_tex(path, os.path.splitext(path)[0] + ".tex")
+
           audio=os.path.join(out,"audio"); os.makedirs(audio,exist_ok=True)
           for section in stages.sections():
               music=stages.get(section,"music",fallback="").replace("assets/","")
@@ -110,8 +226,8 @@ jobs:
                   p=os.path.join(audio,stem+".wav")
                   if not os.path.exists(p):
                       with wave.open(p,"wb") as f:
-                          f.setnchannels(1); f.setsampwidth(2); f.setframerate(22050); f.writeframes(b"\\x00\\x00"*2205)
-          print("Generated",len(names),"original placeholder PNG/TEX assets")
+                          f.setnchannels(1); f.setsampwidth(2); f.setframerate(22050); f.writeframes(b"\x00\x00"*2205)
+          print("Generated",len(names),"custom transparent sprites, textured terrain tiles and parallax backgrounds")
           PY
           python3 tools/generate_placeholder_assets.py
           python3 tools/convert_assets.py --help
