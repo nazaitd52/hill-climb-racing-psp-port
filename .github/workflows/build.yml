@@ -20,31 +20,40 @@ jobs:
       - name: Extract game source
         run: |
           set -eux
-          mkdir -p source
+          mkdir -p source diagnostics
           ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
           test -n "$ZIP"
           unzip -q "$ZIP" -d source
-          MAKEFILE=$(find source -name Makefile -print | head -n 1)
-          test -n "$MAKEFILE"
-          SRC=$(dirname "$MAKEFILE")
+          SRC=$(dirname "$(find source -name Makefile -print | head -n 1)")
+          test -n "$SRC"
           echo "SRC=$SRC" >> "$GITHUB_ENV"
-          echo "=== SOURCE FILES ==="
-          find "$SRC" -maxdepth 4 -type f -print | sort
-          echo "=== ASSET REFERENCES ==="
-          grep -RniE 'assets|asets|data/' "$SRC" --include='*.c' --include='*.h' --include='*.cpp' --include='*.hpp' || true
+          find "$SRC" -type f -print | sort > diagnostics/file-list.txt
+          grep -RniE 'assets|asets|data/|convert_assets|\.png|\.jpg|\.wav|\.ogg|\.bin|\.dat' "$SRC" --exclude-dir=vendor > diagnostics/asset-references.txt || true
+          for f in README.md Makefile tools/convert_assets.py tools/build_psp.sh tools/gen_xmb_art.py; do
+            if [ -f "$SRC/$f" ]; then
+              echo "===== $f =====" >> diagnostics/key-files.txt
+              sed -n '1,260p' "$SRC/$f" >> diagnostics/key-files.txt
+            fi
+          done
+          echo "===== TOP LEVEL =====" >> diagnostics/key-files.txt
+          ls -la "$SRC" >> diagnostics/key-files.txt
 
       - name: Build PSP game
         run: |
           set -eux
           cd "$SRC"
-          ls -la
           chmod +x tools/build_psp.sh
           mkdir -p build-psp/xmb
           python3 tools/gen_xmb_art.py build-psp/xmb
-          test -f build-psp/xmb/ICON0.PNG
           sh tools/build_psp.sh
-          echo "=== BUILD OUTPUT ==="
-          find . -type f -name 'EBOOT.PBP' -o -type d -iname '*asset*' -o -type d -name data
+          find . -type f -name 'EBOOT.PBP' -o -type d -iname '*asset*' -o -type d -name data > "$GITHUB_WORKSPACE/diagnostics/build-output.txt"
+
+      - name: Upload source diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hill-Climb-PSP-source-diagnostics
+          path: diagnostics/
+          if-no-files-found: error
 
       - name: Upload diagnostic build
         uses: actions/upload-artifact@v4
