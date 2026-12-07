@@ -286,7 +286,7 @@ jobs:
                   im = make_logo()
               elif low.startswith("stage-icon-") or low.startswith("lowres-stage-icon-"):
                   im = make_stage_icon(name)
-              elif "sky" in low or "bg-" in low or low.endswith("-bg.png") or low == "moon-bg.png":
+              elif ("sky" in low or "bg-" in low or low.endswith("-bg.png") or low == "moon-bg.png") and "button" not in low:
                   im = gradient_bg(name)
               elif "ground" in low or "surface" in low:
                   im = terrain_tile(name)
