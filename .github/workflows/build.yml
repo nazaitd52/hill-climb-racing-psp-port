@@ -28,6 +28,10 @@ jobs:
           test -n "$MAKEFILE"
           SRC=$(dirname "$MAKEFILE")
           echo "SRC=$SRC" >> "$GITHUB_ENV"
+          echo "=== SOURCE FILES ==="
+          find "$SRC" -maxdepth 4 -type f -print | sort
+          echo "=== ASSET REFERENCES ==="
+          grep -RniE 'assets|asets|data/' "$SRC" --include='*.c' --include='*.h' --include='*.cpp' --include='*.hpp' || true
 
       - name: Build PSP game
         run: |
@@ -39,10 +43,15 @@ jobs:
           python3 tools/gen_xmb_art.py build-psp/xmb
           test -f build-psp/xmb/ICON0.PNG
           sh tools/build_psp.sh
+          echo "=== BUILD OUTPUT ==="
+          find . -type f -name 'EBOOT.PBP' -o -type d -iname '*asset*' -o -type d -name data
 
-      - name: Upload EBOOT
+      - name: Upload diagnostic build
         uses: actions/upload-artifact@v4
         with:
-          name: Hill-Climb-PSP
-          path: ${{ env.SRC }}/**/EBOOT.PBP
-          if-no-files-found: error
+          name: Hill-Climb-PSP-diagnostic
+          path: |
+            ${{ env.SRC }}/**/EBOOT.PBP
+            ${{ env.SRC }}/**/assets/**
+            ${{ env.SRC }}/**/data/**
+          if-no-files-found: warn
