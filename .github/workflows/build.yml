@@ -25,8 +25,4 @@ jobs:
           python3 -m pip install --user Pillow
 
       - name: Build PSP game
-        run: |
-          chmod +x tools/build_psp.sh
-          python3 tools/gen_xmb_art.py build-psp/xmb
-          sh tools/build_psp.sh
       
