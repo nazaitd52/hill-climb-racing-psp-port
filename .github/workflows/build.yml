@@ -279,7 +279,7 @@ jobs:
           make_font_assets()
           for name in sorted(names):
               path = os.path.join(out, name)
-              if os.path.exists(path) and not low.endswith("wide-button-bg.png"): continue
+              if os.path.exists(path) and not name.lower().endswith("wide-button-bg.png"): continue
               os.makedirs(os.path.dirname(path), exist_ok=True)
               low = name.lower()
               if low == "game-logo-hd.png":
