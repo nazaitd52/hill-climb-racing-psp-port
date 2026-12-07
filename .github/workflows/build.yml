@@ -44,7 +44,7 @@ jobs:
           cd "$SRC"
           cat > tools/generate_placeholder_assets.py <<'PY'
           import configparser, os, re, wave, random, math
-          from PIL import Image, ImageDraw
+          from PIL import Image, ImageDraw, ImageFont
           import convert_assets
 
           random.seed(42)
@@ -64,7 +64,7 @@ jobs:
                   if "texture" in key and value.strip():
                       names.add(value.strip().replace("assets/", "", 1))
           names.update([
-              "fuel-icon-battery.png", "driver-head.png", "driver-body.png",
+              "fuel-icon-battery.png", "driver-head.png", "driver-body.png", "game-logo-HD.png",
               "factoryline-end.png", "coin-icon.png", "fuel-icon.png",
               "fuel-warning.png", "icon-previous.png", "icon-next.png",
               "icon-start.png", "icon-lock.png", "icon-restart.png",
@@ -173,18 +173,50 @@ jobs:
               return im
 
           def make_vehicle(name):
-              im=Image.new("RGBA",(144,88),(0,0,0,0)); d=ImageDraw.Draw(im)
+              im=Image.new("RGBA",(176,104),(0,0,0,0)); d=ImageDraw.Draw(im)
               low=name.lower()
               if "tire" in low or "wheel" in low:
-                  d.ellipse((8,8,80,80),fill=(25,27,30,255),outline=(100,105,110,255),width=5)
-                  d.ellipse((27,27,61,61),fill=(155,160,165,255),outline=(55,60,65,255),width=3)
+                  d.ellipse((8,8,96,96),fill=(24,26,29,255),outline=(115,120,125,255),width=6)
+                  d.ellipse((31,31,73,73),fill=(165,170,175,255),outline=(55,60,65,255),width=4)
               else:
-                  d.rounded_rectangle((8,30,136,66),radius=10,fill=(205,75,35,255),outline=(45,40,35,255),width=3)
-                  d.polygon([(34,30),(53,8),(100,8),(119,30)],fill=(65,145,190,255),outline=(45,40,35,255))
-                  d.line((76,9,76,30),fill=(45,40,35,255),width=3)
-                  for x in (34,111):
-                      d.ellipse((x-15,53,x+15,83),fill=(25,25,28,255),outline=(180,180,180,255),width=3)
-                      d.ellipse((x-6,62,x+6,74),fill=(120,125,130,255))
+                  palette = [(205,75,35,255),(45,125,205,255),(70,155,75,255),(185,145,35,255),(135,75,175,255)]
+                  color = palette[sum(ord(ch) for ch in low) % len(palette)]
+                  d.rounded_rectangle((8,42,168,79),radius=10,fill=color,outline=(35,35,38,255),width=4)
+                  d.polygon([(38,42),(58,15),(126,15),(150,42)],fill=(75,155,195,255),outline=(35,35,38,255))
+                  d.line((92,16,92,42),fill=(35,35,38,255),width=3)
+                  for x in (43,137):
+                      d.ellipse((x-17,66,x+17,100),fill=(22,23,26,255),outline=(185,185,185,255),width=3)
+                      d.ellipse((x-7,76,x+7,90),fill=(125,130,135,255))
+              return im
+
+          def make_logo():
+              im=Image.new("RGBA",(420,120),(0,0,0,0)); d=ImageDraw.Draw(im)
+              try: font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",54)
+              except: font=ImageFont.load_default()
+              for text,y,fill in [("HILL RACING",8,(250,250,245,255)),("PSP",67,(255,190,45,255))]:
+                  box=d.textbbox((0,0),text,font=font); x=(420-(box[2]-box[0]))//2
+                  d.text((x+3,y+4),text,font=font,fill=(15,20,25,255),stroke_width=3,stroke_fill=(15,20,25,255))
+                  d.text((x,y),text,font=font,fill=fill,stroke_width=1,stroke_fill=(60,45,25,255))
+              return im
+
+          def make_stage_icon(name):
+              low=name.lower()
+              im=gradient_bg(low)
+              d=ImageDraw.Draw(im)
+              # Add a distinct foreground silhouette and a readable stage label.
+              if "forest" in low:
+                  for x in range(12,250,34):
+                      d.polygon([(x,65),(x-13,103),(x+13,103)],fill=(25,85,45,255))
+                      d.rectangle((x-2,98,x+2,119),fill=(90,55,30,255))
+              elif "desert" in low or "mars" in low:
+                  d.ellipse((18,72,95,113),fill=(185,105,55,255)); d.ellipse((140,68,230,116),fill=(160,85,50,255))
+              else:
+                  d.polygon([(0,110),(50,78),(105,108),(170,72),(256,108),(256,128),(0,128)],fill=(55,105,55,255))
+              label=low.replace("stage-icon-","").replace("lowres-","").replace(".png","").replace("-"," ").upper()
+              try: f=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",13)
+              except: f=ImageFont.load_default()
+              d.rounded_rectangle((5,5, min(160, 12+len(label)*9),25),radius=5,fill=(8,15,20,190))
+              d.text((10,8),label,font=f,fill=(255,245,220,255))
               return im
 
           for name in sorted(names):
@@ -192,7 +224,11 @@ jobs:
               if os.path.exists(path): continue
               os.makedirs(os.path.dirname(path), exist_ok=True)
               low = name.lower()
-              if "sky" in low or "bg-" in low or low.endswith("-bg.png") or low == "moon-bg.png":
+              if low == "game-logo-hd.png":
+                  im = make_logo()
+              elif low.startswith("stage-icon-") or low.startswith("lowres-stage-icon-"):
+                  im = make_stage_icon(name)
+              elif "sky" in low or "bg-" in low or low.endswith("-bg.png") or low == "moon-bg.png":
                   im = gradient_bg(name)
               elif "ground" in low or "surface" in low:
                   im = terrain_tile(name)
