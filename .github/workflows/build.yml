@@ -15,8 +15,7 @@ jobs:
 
       - name: Install image tools
         run: |
-          apt-get update
-          apt-get install -y python3-pil unzip
+          apk add --no-cache python3 py3-pillow unzip
 
       - name: Extract game source
         run: |
