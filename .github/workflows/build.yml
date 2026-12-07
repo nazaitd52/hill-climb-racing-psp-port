@@ -173,30 +173,46 @@ jobs:
               return im
 
           def make_vehicle(name):
-              im=Image.new("RGBA",(176,104),(0,0,0,0)); d=ImageDraw.Draw(im)
               low=name.lower()
               if "tire" in low or "wheel" in low:
-                  d.ellipse((8,8,96,96),fill=(24,26,29,255),outline=(115,120,125,255),width=6)
-                  d.ellipse((31,31,73,73),fill=(165,170,175,255),outline=(55,60,65,255),width=4)
-              else:
-                  palette = [(205,75,35,255),(45,125,205,255),(70,155,75,255),(185,145,35,255),(135,75,175,255)]
-                  color = palette[sum(ord(ch) for ch in low) % len(palette)]
-                  d.rounded_rectangle((8,42,168,79),radius=10,fill=color,outline=(35,35,38,255),width=4)
-                  d.polygon([(38,42),(58,15),(126,15),(150,42)],fill=(75,155,195,255),outline=(35,35,38,255))
-                  d.line((92,16,92,42),fill=(35,35,38,255),width=3)
-                  for x in (43,137):
-                      d.ellipse((x-17,66,x+17,100),fill=(22,23,26,255),outline=(185,185,185,255),width=3)
-                      d.ellipse((x-7,76,x+7,90),fill=(125,130,135,255))
+                  im=Image.new("RGBA",(96,96),(0,0,0,0)); d=ImageDraw.Draw(im)
+                  d.ellipse((5,5,91,91),fill=(22,24,27,255),outline=(145,150,155,255),width=5)
+                  d.ellipse((13,13,83,83),outline=(65,70,76,255),width=3)
+                  for a in range(0,360,30):
+                      import math
+                      cx=48+36*math.cos(math.radians(a)); cy=48+36*math.sin(math.radians(a))
+                      d.line((cx-4,cy-4,cx+4,cy+4),fill=(85,90,96,255),width=3)
+                  d.ellipse((29,29,67,67),fill=(155,160,165,255),outline=(45,50,55,255),width=4)
+                  d.ellipse((40,40,56,56),fill=(75,80,85,255),outline=(205,210,215,255),width=2)
+                  return im
+              # Body sprites contain ONLY the chassis: wheels are rendered separately
+              # from the Box2D wheel bodies, so baking wheels here creates duplicates.
+              im=Image.new("RGBA",(176,104),(0,0,0,0)); d=ImageDraw.Draw(im)
+              palette = [(205,75,35,255),(45,125,205,255),(70,155,75,255),(185,145,35,255),(135,75,175,255)]
+              color = palette[sum(ord(ch) for ch in low) % len(palette)]
+              d.rounded_rectangle((8,42,168,79),radius=10,fill=color,outline=(35,35,38,255),width=4)
+              d.polygon([(38,42),(58,15),(126,15),(150,42)],fill=(75,155,195,255),outline=(35,35,38,255))
+              d.line((92,16,92,42),fill=(35,35,38,255),width=3)
+              d.line((17,54,159,54),fill=(255,255,255,75),width=2)
               return im
 
           def make_logo():
-              im=Image.new("RGBA",(420,120),(0,0,0,0)); d=ImageDraw.Draw(im)
-              try: font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",54)
-              except: font=ImageFont.load_default()
-              for text,y,fill in [("HILL RACING",8,(250,250,245,255)),("PSP",67,(255,190,45,255))]:
-                  box=d.textbbox((0,0),text,font=font); x=(420-(box[2]-box[0]))//2
-                  d.text((x+3,y+4),text,font=font,fill=(15,20,25,255),stroke_width=3,stroke_fill=(15,20,25,255))
-                  d.text((x,y),text,font=font,fill=fill,stroke_width=1,stroke_fill=(60,45,25,255))
+              im=Image.new("RGBA",(480,136),(0,0,0,0)); d=ImageDraw.Draw(im)
+              try:
+                  font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",48)
+                  sub=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",20)
+              except:
+                  font=ImageFont.load_default(); sub=font
+              title="HILL RACING"
+              box=d.textbbox((0,0),title,font=font,stroke_width=2)
+              x=(480-(box[2]-box[0]))//2
+              d.text((x+3,17),title,font=font,fill=(10,18,24,255),stroke_width=5,stroke_fill=(10,18,24,255))
+              d.text((x,13),title,font=font,fill=(250,247,232,255),stroke_width=2,stroke_fill=(78,62,38,255))
+              d.rounded_rectangle((122,82,358,86),radius=2,fill=(231,169,55,255))
+              subtitle="PSP EDITION"
+              sb=d.textbbox((0,0),subtitle,font=sub)
+              sx=(480-(sb[2]-sb[0]))//2
+              d.text((sx,94),subtitle,font=sub,fill=(255,195,65,255),stroke_width=1,stroke_fill=(35,28,20,255))
               return im
 
           def make_stage_icon(name):
@@ -219,6 +235,48 @@ jobs:
               d.text((10,8),label,font=f,fill=(255,245,220,255))
               return im
 
+          def make_font_assets():
+              font_path="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+              try: font=ImageFont.truetype(font_path,40)
+              except: font=ImageFont.load_default()
+              atlas=Image.new("RGBA",(512,512),(255,255,255,0))
+              draw=ImageDraw.Draw(atlas)
+              lines=["info face=DejaVuSansBold size=40","common lineHeight=63 base=50 scaleW=512 scaleH=512 pages=1 packed=0","page id=0 file=\"gamefont_0.png\"","chars count=95"]
+              for idx,code in enumerate(range(32,127)):
+                  ch=chr(code); col=idx%10; row=idx//10
+                  x=col*51+3; y=row*51+3
+                  if ch==" ":
+                      lines.append("char id=32 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=15 page=0 chnl=15")
+                      continue
+                  bb=draw.textbbox((0,0),ch,font=font,stroke_width=0)
+                  gw=max(1,bb[2]-bb[0]); gh=max(1,bb[3]-bb[1])
+                  draw.text((x-bb[0],y-bb[1]),ch,font=font,fill=(255,255,255,255))
+                  adv=int(round(draw.textlength(ch,font=font)))
+                  lines.append(f"char id={code} x={x} y={y} width={gw} height={gh} xoffset={bb[0]} yoffset={max(0,bb[1])} xadvance={adv} page=0 chnl=15")
+              os.makedirs("assets/fonts",exist_ok=True)
+              atlas.save("assets/fonts/gamefont_0.png")
+              desc="\\n".join(lines)+"\\n"
+              open("assets/fonts/gamefont.fnt","w",encoding="utf-8").write(desc)
+              open("assets/fonts/gamefont_lowres.fnt","w",encoding="utf-8").write(desc)
+              atlas.save("assets/fonts/gamefont_lowres_0.png")
+          
+          def make_ui_asset(name):
+              w,h=(256,64) if "wide" in name else (128,64)
+              im=Image.new("RGBA",(w,h),(0,0,0,0)); px=im.load()
+              focused="focus" in name or "blue" in name
+              top=(75,142,190) if focused else (82,112,130)
+              bottom=(22,52,68) if focused else (28,43,50)
+              for y in range(h):
+                  t=y/max(1,h-1)
+                  col=tuple(int(top[i]*(1-t)+bottom[i]*t) for i in range(3))+(245,)
+                  for x in range(w): px[x,y]=col
+              d=ImageDraw.Draw(im)
+              d.rounded_rectangle((2,2,w-3,h-3),radius=9,outline=(235,220,175,255),width=3)
+              d.line((10,7,w-11,7),fill=(255,255,255,90),width=2)
+              d.line((10,h-8,w-11,h-8),fill=(0,0,0,100),width=2)
+              return im
+          
+          make_font_assets()
           for name in sorted(names):
               path = os.path.join(out, name)
               if os.path.exists(path): continue
@@ -240,7 +298,9 @@ jobs:
                   im = make_driver_body()
               elif "tire" in low or "wheel" in low or "car-" in low or low in ("car.png","vehicle.png","bike-motocross.png"):
                   im = make_vehicle(name)
-              elif "icon" in low or "button" in low:
+              elif "button" in low or "titlebar" in low:
+                  im=make_ui_asset(low)
+              elif "icon" in low:
                   im=Image.new("RGBA",(64,48),(0,0,0,0)); d=ImageDraw.Draw(im)
                   d.rounded_rectangle((3,3,61,45),radius=10,fill=(40,125,65,235),outline=(255,255,255,255),width=3)
                   d.ellipse((20,12,44,36),fill=(255,205,45,255),outline=(255,245,170,255),width=2)
@@ -273,6 +333,24 @@ jobs:
           cd "$SRC"
           chmod +x tools/build_psp.sh
           mkdir -p build-psp/xmb
+          python3 - <<'PY'
+          p="tools/gen_xmb_art.py"
+          s=open(p,encoding="utf-8").read()
+          old="""    # Centered game logo (~96x69) with drop shadow
+              logo_resized = logo_src.resize((96, 69), Image.Resampling.LANCZOS)
+              logo_shadowed, pad = make_drop_shadow(logo_resized, offset=(1, 2), blur=2, opacity=180)
+              lx = (w - logo_resized.width) // 2 - pad
+              ly = (h - logo_resized.height) // 2 - pad"""
+          new="""    # Preserve the full HILL RACING logo without stretching or clipping.
+              max_w, max_h = 128, 48
+              ratio = min(max_w / float(logo_src.width), max_h / float(logo_src.height))
+              logo_resized = logo_src.resize((int(logo_src.width * ratio), int(logo_src.height * ratio)), Image.Resampling.LANCZOS)
+              logo_shadowed, pad = make_drop_shadow(logo_resized, offset=(1, 2), blur=2, opacity=180)
+              lx = (w - logo_resized.width) // 2 - pad
+              ly = (h - logo_resized.height) // 2 - pad"""
+          if old not in s: raise SystemExit("XMB logo sizing block not found")
+          open(p,"w",encoding="utf-8").write(s.replace(old,new))
+          PY
           python3 tools/gen_xmb_art.py build-psp/xmb
           sh tools/build_psp.sh
           find . -type f -name 'EBOOT.PBP' -o -type d -iname '*asset*' -o -type d -name data > "$GITHUB_WORKSPACE/diagnostics/build-output.txt"
