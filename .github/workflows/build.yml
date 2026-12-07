@@ -18,19 +18,15 @@ jobs:
           ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
           test -n "$ZIP"
           unzip -q "$ZIP" -d source
-          test -f source/hill-climb-racing-psp-main/Makefile
+          test -f source/hill-climb-racing-psp-main/Makefiles
+          
+      - name: Install image tools
+        run: |
+          python3 -m pip install --user Pillow
 
       - name: Build PSP game
         run: |
-          docker run --rm \
-            -v "$PWD/source/hill-climb-racing-psp-main:/src" \
-            -w /src pspdev/pspdev:latest \
-            sh -c "sh tools/build_psp.sh"
-
-      - name: Upload EBOOT
-        uses: actions/upload-artifact@v4
-        with:
-          name: Hill-Climb-PSP
-          path: source/hill-climb-racing-psp-main/EBOOT.PBP
-          
-          
+          chmod +x tools/build_psp.sh
+          python3 tools/gen_xmb_art.py build-psp/xmb
+          sh tools/build_psp.sh
+      
