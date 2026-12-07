@@ -14,15 +14,36 @@ jobs:
 
       - name: Extract game source
         run: |
-          mkdir source
+          set -eux
+          mkdir -p source
           ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
           test -n "$ZIP"
           unzip -q "$ZIP" -d source
-          test -f source/hill-climb-racing-psp-main/Makefiles
-          
+          SRC=$(find source -name Makefile -printf '%h\n' | head -n 1)
+          test -n "$SRC"
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+
       - name: Install image tools
         run: |
-          python3 -m pip install --user Pillow
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
 
       - name: Build PSP game
+        run: |
+          set -eux
+          cd "$SRC"
+          ls -la
+          chmod +x tools/build_psp.sh
+          mkdir -p build-psp/xmb
+          python3 tools/gen_xmb_art.py build-psp/xmb
+          test -f build-psp/xmb/ICON0.PNG
+          sh tools/build_psp.sh
+
+      - name: Upload EBOOT
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hill-Climb-PSP
+          path: ${{ env.SRC }}/**/EBOOT.PBP
+          if-no-files-found: error
+
       
