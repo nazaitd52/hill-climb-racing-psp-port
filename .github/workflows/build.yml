@@ -24,8 +24,9 @@ jobs:
           ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
           test -n "$ZIP"
           unzip -q "$ZIP" -d source
-          SRC=$(find source -name Makefile -printf '%h\\n' | head -n 1)
-          test -n "$SRC"
+          MAKEFILE=$(find source -name Makefile -print | head -n 1)
+          test -n "$MAKEFILE"
+          SRC=$(dirname "$MAKEFILE")
           echo "SRC=$SRC" >> "$GITHUB_ENV"
 
       - name: Build PSP game
