@@ -450,6 +450,7 @@ jobs:
           python3 tools/generate_placeholder_assets.py
           python3 ../../tools/patch_russian_font.py
           python3 ../../tools/patch_garage_ui.py
+          python3 ../../tools/patch_asset_cwd.py
           python3 tools/convert_assets.py --help
       - name: Build PSP game
         run: |
