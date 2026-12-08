@@ -310,87 +310,34 @@ jobs:
               return im
 
           def make_font_assets():
-              font=load_bold_font(40)
-              atlas=Image.new("RGBA",(512,512),(255,255,255,0))
-              draw=ImageDraw.Draw(atlas)
-              lines=["info face=DejaVuSansBold size=40","common lineHeight=63 base=50 scaleW=512 scaleH=512 pages=1 packed=0","page id=0 file=\"gamefont_0.png\"","chars count=95"]
-              for idx,code in enumerate(range(32,127)):
-                  ch=chr(code); col=idx%10; row=idx//10
-                  x=col*51+3; y=row*51+3
-                  if ch==" ":
-                      lines.append("char id=32 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=15 page=0 chnl=15")
-                      continue
-                  bb=draw.textbbox((0,0),ch,font=font,stroke_width=0)
-                  gw=max(1,bb[2]-bb[0]); gh=max(1,bb[3]-bb[1])
-                  draw.text((x-bb[0],y-bb[1]),ch,font=font,fill=(255,255,255,255))
-                  adv=int(round(draw.textlength(ch,font=font)))
-                  lines.append(f"char id={code} x={x} y={y} width={gw} height={gh} xoffset={bb[0]} yoffset={max(0,bb[1])} xadvance={adv} page=0 chnl=15")
-              os.makedirs("assets/fonts",exist_ok=True)
+              # 95 ASCII glyphs + 64 Russian letters + Ё/ё and common Russian punctuation.
+              font = load_bold_font(24)
+              atlas = Image.new("RGBA", (512, 512), (255,255,255,0))
+              draw = ImageDraw.Draw(atlas)
+              glyphs = [(cp, cp) for cp in range(32,127)]
+              glyphs += [(128 + i, 0x0410 + i) for i in range(64)]
+              glyphs += [(192,0x0401),(193,0x0451),(194,0x2116),(195,0x00AB),(196,0x00BB),(197,0x2014),(198,0x2013)]
+              lines = ["info face=DejaVuSansBold size=24",
+                       "common lineHeight=32 base=25 scaleW=512 scaleH=512 pages=1 packed=0",
+                       'page id=0 file="gamefont_0.png"',
+                       "chars count=" + str(len(glyphs))]
+              for slot, (gid, cp) in enumerate(glyphs):
+                  ch = chr(cp)
+                  col, row = slot % 11, slot // 11
+                  x, y = col * 46 + 2, row * 32 + 2
+                  bb = draw.textbbox((0,0), ch, font=font)
+                  gw, gh = max(1,bb[2]-bb[0]), max(1,bb[3]-bb[1])
+                  if gw > 42: gw = 42
+                  if gh > 28: gh = 28
+                  draw.text((x-bb[0], y-bb[1]), ch, font=font, fill=(255,255,255,255))
+                  adv = int(round(draw.textlength(ch, font=font)))
+                  lines.append(f"char id={gid} x={x} y={y} width={gw} height={gh} xoffset=0 yoffset={bb[1]} xadvance={adv} page=0 chnl=15")
+              os.makedirs("assets/fonts", exist_ok=True)
               atlas.save("assets/fonts/gamefont_0.png")
-              desc=chr(10).join(lines)+chr(10)
+              desc = chr(10).join(lines) + chr(10)
               open("assets/fonts/gamefont.fnt","w",encoding="utf-8").write(desc)
               open("assets/fonts/gamefont_lowres.fnt","w",encoding="utf-8").write(desc)
               atlas.save("assets/fonts/gamefont_lowres_0.png")
-          
-          def make_misc_asset(name):
-              low=name.lower()
-              im=Image.new("RGBA",(96,72),(0,0,0,0)); d=ImageDraw.Draw(im)
-              # Distinct silhouettes by asset family; never reuse the coin graphic as a generic icon.
-              if any(k in low for k in ("fuel","canister","gas")):
-                  d.rounded_rectangle((30,9,65,65),radius=7,fill=(190,48,35,255),outline=(45,35,30,255),width=4)
-                  d.rectangle((39,4,56,13),fill=(190,195,195,255),outline=(45,35,30,255),width=2)
-                  d.polygon([(49,23),(39,42),(49,39),(56,52),(57,33),(49,36)],fill=(255,220,70,255))
-              elif any(k in low for k in ("lock","locked")):
-                  d.rounded_rectangle((23,31,73,66),radius=7,fill=(180,135,55,255),outline=(45,35,25,255),width=4)
-                  d.arc((32,5,64,48),180,360,fill=(190,200,205,255),width=9)
-                  d.ellipse((44,42,53,52),fill=(35,35,35,255))
-              elif any(k in low for k in ("start","play","next","previous","arrow")):
-                  pts=[(26,12),(72,36),(26,60)] if not any(k in low for k in ("previous","left")) else [(70,12),(24,36),(70,60)]
-                  d.polygon(pts,fill=(245,190,55,255),outline=(70,45,20,255))
-              elif any(k in low for k in ("restart","retry","refresh")):
-                  d.arc((18,10,78,68),35,320,fill=(100,190,220,255),width=9)
-                  d.polygon([(66,8),(83,14),(70,27)],fill=(245,190,55,255))
-              elif any(k in low for k in ("sound","music","volume")):
-                  d.polygon([(17,28),(34,28),(53,12),(53,60),(34,45),(17,45)],fill=(105,185,220,255),outline=(30,50,60,255))
-                  d.arc((43,17,78,55),-60,60,fill=(255,225,120,255),width=5)
-              elif any(k in low for k in ("coin","money","cash")):
-                  return make_coin()
-              elif any(k in low for k in ("fuel","battery")):
-                  d.rounded_rectangle((20,22,76,57),radius=6,fill=(65,145,85,255),outline=(35,45,35,255),width=4)
-                  d.rectangle((76,31,84,48),fill=(190,200,200,255))
-              elif any(k in low for k in ("barrel","drum")):
-                  d.rounded_rectangle((22,7,74,66),radius=8,fill=(185,85,35,255),outline=(45,35,25,255),width=4)
-                  d.line((25,22,71,22),fill=(225,190,120,255),width=4); d.line((25,50,71,50),fill=(225,190,120,255),width=4)
-              elif any(k in low for k in ("wood","box","crate")):
-                  d.rectangle((16,12,80,62),fill=(150,95,48,255),outline=(55,35,20,255),width=4)
-                  d.line((18,14,78,60),fill=(220,175,105,255),width=5); d.line((78,14,18,60),fill=(220,175,105,255),width=5)
-              elif any(k in low for k in ("leaf","tree","bush")):
-                  d.ellipse((25,8,70,51),fill=(55,145,65,255),outline=(30,75,35,255),width=3)
-                  d.rectangle((43,42,53,69),fill=(105,70,40,255))
-              else:
-                  seed=sum(ord(ch) for ch in low)
-                  colors=[(205,85,45,255),(55,135,175,255),(90,155,75,255),(175,125,55,255),(125,90,160,255)]
-                  color=colors[seed%len(colors)]
-                  d.rounded_rectangle((12,12,84,60),radius=9,fill=color,outline=(35,38,42,255),width=4)
-                  d.polygon([(24,48),(42,23),(58,45)],fill=(235,220,175,255),outline=(45,45,40,255))
-              return im
-
-          def make_ui_asset(name):
-              w,h=(256,64) if "wide" in name else (128,64)
-              im=Image.new("RGBA",(w,h),(0,0,0,0)); px=im.load()
-              focused="focus" in name or "blue" in name
-              top=(75,142,190) if focused else (82,112,130)
-              bottom=(22,52,68) if focused else (28,43,50)
-              for y in range(h):
-                  t=y/max(1,h-1)
-                  col=tuple(int(top[i]*(1-t)+bottom[i]*t) for i in range(3))+(245,)
-                  for x in range(w): px[x,y]=col
-              d=ImageDraw.Draw(im)
-              d.rounded_rectangle((2,2,w-3,h-3),radius=9,outline=(235,220,175,255),width=3)
-              d.line((10,7,w-11,7),fill=(255,255,255,90),width=2)
-              d.line((10,h-8,w-11,h-8),fill=(0,0,0,100),width=2)
-              return im
-          
           make_font_assets()
           for name in sorted(names):
               path = os.path.join(out, name)
@@ -442,6 +389,7 @@ jobs:
           print("Generated",len(names),"custom transparent sprites, textured terrain tiles and parallax backgrounds")
           PY
           python3 tools/generate_placeholder_assets.py
+          python3 tools/patch_russian_font.py
           python3 tools/convert_assets.py --help
       - name: Build PSP game
         run: |
