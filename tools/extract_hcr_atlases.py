@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Extract sprite frames from a Hill Climb Racing XAPK without modifying the game APK.
+"""Extract sprite frames from a Hill Climb Racing XAPK.
 
-Usage:
-  python3 tools/extract_hcr_atlases.py game.xapk --out extracted_hcr
-Requires Pillow (pip install pillow). Original game files remain in the supplied XAPK;
-only extracted frame PNGs are written to the output directory.
+Usage: python3 tools/extract_hcr_atlases.py game.xapk --out extracted_hcr
+Requires Pillow. The XAPK is read-only; outputs are written to --out.
 """
 from __future__ import annotations
 
 import argparse
 import io
+import json
 import plistlib
 import re
 import sys
@@ -20,12 +19,16 @@ from PIL import Image
 
 
 def rect(value):
+    """Read Cocos2d plist rectangles as strings or origin/size dictionaries."""
     if isinstance(value, dict):
         origin = value.get("origin", {})
         size = value.get("size", {})
-        return (int(origin.get("x", 0)), int(origin.get("y", 0)),
-                int(size.get("width", 0)), int(size.get("height", 0)))
-    nums = [int(float(x)) for x in re.findall(r"-?\d+(?:\.\d+)?", str(value))]
+        return (int(round(float(origin.get("x", 0)))),
+                int(round(float(origin.get("y", 0)))),
+                int(round(float(size.get("width", 0)))),
+                int(round(float(size.get("height", 0)))))
+    nums = [int(round(float(x))) for x in
+            re.findall(r"-?\\d+(?:\\.\\d+)?", str(value))]
     if len(nums) != 4:
         raise ValueError(f"Unrecognized frame rectangle: {value!r}")
     return tuple(nums)
@@ -35,9 +38,15 @@ def find_apk(zf):
     names = [n for n in zf.namelist() if n.lower().endswith(".apk")]
     if not names:
         raise RuntimeError("No APK found inside the XAPK")
-    # Prefer the base APK, which contains the atlas assets.
     return next((n for n in names if "base" in Path(n).name.lower()
                  or Path(n).name.lower().endswith("-1028.apk")), names[0])
+
+
+def frame_rect(info):
+    value = info.get("frame", info.get("textureRect"))
+    if value is None:
+        raise ValueError("frame/textureRect field is missing")
+    return rect(value)
 
 
 def main():
@@ -48,20 +57,24 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
 
     written = 0
+    skipped = 0
+    manifest = []
     with zipfile.ZipFile(args.xapk) as xapk:
         apk_name = find_apk(xapk)
         apk_bytes = xapk.read(apk_name)
     with zipfile.ZipFile(io.BytesIO(apk_bytes)) as apk:
-        plists = [n for n in apk.namelist()
-                  if n.startswith("assets/atlas/") and n.endswith(".plist")]
-        for plist_name in sorted(plists):
+        names = set(apk.namelist())
+        plists = sorted(n for n in names
+                        if n.startswith("assets/atlas/") and n.endswith(".plist"))
+        for plist_name in plists:
             stem = Path(plist_name).stem
-            image_name = next((n for n in apk.namelist()
-                               if n in (f"assets/atlas/{stem}.png",
-                                        f"assets/atlas/{stem}.jpg",
-                                        f"assets/atlas/{stem}.jpeg")), None)
+            image_name = next((n for n in (
+                f"assets/atlas/{stem}.png",
+                f"assets/atlas/{stem}.jpg",
+                f"assets/atlas/{stem}.jpeg") if n in names), None)
             if not image_name:
                 print(f"SKIP {stem}: atlas image not found", file=sys.stderr)
+                skipped += 1
                 continue
             try:
                 data = plistlib.loads(apk.read(plist_name))
@@ -69,23 +82,44 @@ def main():
                 atlas = Image.open(io.BytesIO(apk.read(image_name))).convert("RGBA")
             except Exception as exc:
                 print(f"SKIP {stem}: {exc}", file=sys.stderr)
+                skipped += 1
                 continue
+
             for frame_name, info in frames.items():
-                if not isinstance(info, dict) or "frame" not in info:
+                if not isinstance(info, dict):
                     continue
                 try:
-                    x, y, w, h = rect(info["frame"])
+                    x, y, w, h = frame_rect(info)
                     if w <= 0 or h <= 0 or x < 0 or y < 0 or x+w > atlas.width or y+h > atlas.height:
                         raise ValueError("frame rectangle is outside atlas bounds")
                     sprite = atlas.crop((x, y, x+w, y+h))
-                    if info.get("rotated", False):
+                    rotated = bool(info.get("rotated", info.get("textureRotated", False)))
+                    if rotated:
                         sprite = sprite.rotate(90, expand=True)
                     safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", frame_name)
-                    sprite.save(args.out / f"{stem}__{safe_name}.png")
+                    output_name = f"{stem}__{safe_name}.png"
+                    sprite.save(args.out / output_name)
+                    manifest.append({
+                        "name": frame_name,
+                        "atlas": stem,
+                        "file": output_name,
+                        "atlas_rect": [x, y, w, h],
+                        "rotated": rotated,
+                        "sprite_source_size": info.get("spriteSourceSize"),
+                        "source_size": info.get("sourceSize"),
+                        "offset": info.get("offset"),
+                        "anchor": info.get("anchorPoint"),
+                    })
                     written += 1
                 except Exception as exc:
                     print(f"SKIP {stem}/{frame_name}: {exc}", file=sys.stderr)
-    print(f"Extracted {written} sprite frames from {len(plists)} atlas maps into {args.out}")
+                    skipped += 1
+
+    (args.out / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Extracted {written} sprite frames from {len(plists)} atlas maps "
+          f"into {args.out}; skipped {skipped}.")
+    print(f"Frame metadata: {args.out / 'manifest.json'}")
 
 
 if __name__ == "__main__":
