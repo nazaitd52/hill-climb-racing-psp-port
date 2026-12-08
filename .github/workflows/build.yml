@@ -448,6 +448,22 @@ jobs:
           print("Generated",len(names),"custom transparent sprites, textured terrain tiles and parallax backgrounds")
           PY
           python3 tools/generate_placeholder_assets.py
+          # Optional personal asset import. Keep the XAPK out of this public repository.
+          if [ -f "$GITHUB_WORKSPACE/input/hill-climb-racing.xapk" ] && [ -f "$GITHUB_WORKSPACE/input/atlas-import-map.json" ]; then
+            python3 "$GITHUB_WORKSPACE/tools/extract_hcr_atlases.py" "$GITHUB_WORKSPACE/input/hill-climb-racing.xapk" --out "$GITHUB_WORKSPACE/extracted_hcr"
+            python3 "$GITHUB_WORKSPACE/tools/import_hcr_sprites.py" "$GITHUB_WORKSPACE/extracted_hcr" "$GITHUB_WORKSPACE/input/atlas-import-map.json" --assets assets
+            python3 - <<'PYASSETS'
+          import os
+          import convert_assets
+          for root, _, files in os.walk("assets"):
+              for name in files:
+                  if name.lower().endswith(".png"):
+                      path = os.path.join(root, name)
+                      convert_assets.convert_image_to_tex(path, os.path.splitext(path)[0] + ".tex")
+          PYASSETS
+          else
+            echo "No private XAPK + atlas mapping supplied; using generated placeholder assets."
+          fi
           python3 ../../tools/patch_russian_font.py
           python3 ../../tools/patch_garage_ui.py
           python3 ../../tools/patch_asset_cwd.py
