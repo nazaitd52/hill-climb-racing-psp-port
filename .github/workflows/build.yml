@@ -494,5 +494,6 @@ jobs:
           path: |
             ${{ env.SRC }}/**/EBOOT.PBP
             ${{ env.SRC }}/**/assets/**
+            ${{ env.SRC }}/**/config/**
             ${{ env.SRC }}/**/data/**
           if-no-files-found: warn
