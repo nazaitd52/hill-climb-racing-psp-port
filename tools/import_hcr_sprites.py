@@ -37,13 +37,25 @@ def main():
         parser.error(f"missing {manifest_path}; run extract_hcr_atlases.py first")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     available = {entry["file"]: entry for entry in manifest if entry.get("file")}
-    mapping = json.loads(args.mapping.read_text(encoding="utf-8"))
-    if not isinstance(mapping, dict) or not mapping:
-        parser.error("mapping must be a non-empty JSON object")
+    raw_mapping = json.loads(args.mapping.read_text(encoding="utf-8"))
+    if not isinstance(raw_mapping, dict):
+        parser.error("mapping must be a JSON object")
+    mapping = {k: v for k, v in raw_mapping.items() if not str(k).startswith("_")}
+    if not mapping:
+        parser.error("mapping must contain at least one destination-to-frame entry")
 
     copied = 0
     failed = []
     for destination, source in mapping.items():
+        if not isinstance(destination, str) or not isinstance(source, str):
+            failed.append(f"Invalid mapping entry: {destination!r} -> {source!r}")
+            continue
+        if Path(destination).is_absolute() or ".." in Path(destination).parts:
+            failed.append(f"Unsafe destination path: {destination}")
+            continue
+        if Path(source).name != source:
+            failed.append(f"Unsafe source filename: {source}")
+            continue
         src = args.frames / source
         if source not in available or not src.is_file():
             failed.append(f"{destination}: source frame not found: {source}")
