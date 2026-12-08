@@ -448,7 +448,7 @@ jobs:
           print("Generated",len(names),"custom transparent sprites, textured terrain tiles and parallax backgrounds")
           PY
           python3 tools/generate_placeholder_assets.py
-          python3 tools/patch_russian_font.py
+          python3 ../../tools/patch_russian_font.py
           python3 tools/convert_assets.py --help
       - name: Build PSP game
         run: |
