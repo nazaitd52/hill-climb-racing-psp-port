@@ -16,6 +16,7 @@ jobs:
       - name: Install image tools
         run: |
           apk add --no-cache python3 py3-pillow unzip ttf-dejavu
+          python3 tools/test_extract_hcr_atlases.py
 
       - name: Extract game source
         run: |
