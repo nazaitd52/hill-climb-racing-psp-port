@@ -28,10 +28,40 @@ def rect(value):
                 int(round(float(size.get("width", 0)))),
                 int(round(float(size.get("height", 0)))))
     nums = [int(round(float(x))) for x in
-            re.findall(r"-?\\d+(?:\\.\\d+)?", str(value))]
+            re.findall(r"-?\d+(?:\.\d+)?", str(value))]
     if len(nums) != 4:
         raise ValueError(f"Unrecognized frame rectangle: {value!r}")
     return tuple(nums)
+
+
+def size_pair(value):
+    """Read Cocos2d sizes such as {width,height} or {{w,h}}."""
+    if isinstance(value, dict):
+        return (int(round(float(value.get("width", 0)))),
+                int(round(float(value.get("height", 0)))))
+    nums = [int(round(float(x))) for x in
+            re.findall(r"-?\d+(?:\.\d+)?", str(value))]
+    if len(nums) != 2:
+        raise ValueError(f"Unrecognized size: {value!r}")
+    return tuple(nums)
+
+
+def point_pair(value):
+    """Read Cocos2d points such as {x,y} or {x,y} encoded as a string."""
+    if isinstance(value, dict):
+        return (int(round(float(value.get("x", 0)))),
+                int(round(float(value.get("y", 0)))))
+    nums = [int(round(float(x))) for x in
+            re.findall(r"-?\d+(?:\.\d+)?", str(value))]
+    if len(nums) != 2:
+        raise ValueError(f"Unrecognized point: {value!r}")
+    return tuple(nums)
+
+
+def plist_bool(value):
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes")
+    return bool(value)
 
 
 def find_apk(zf):
@@ -47,6 +77,23 @@ def frame_rect(info):
     if value is None:
         raise ValueError("frame/textureRect field is missing")
     return rect(value)
+
+
+def restore_trimmed_canvas(sprite, info):
+    """Restore transparent padding using spriteSourceSize/sourceSize metadata."""
+    source_size = info.get("sourceSize")
+    sprite_source = info.get("spriteSourceSize")
+    if source_size is None or sprite_source is None:
+        return sprite
+    full_w, full_h = size_pair(source_size)
+    x, y, crop_w, crop_h = rect(sprite_source)
+    if full_w <= 0 or full_h <= 0:
+        return sprite
+    if x < 0 or y < 0 or x + sprite.width > full_w or y + sprite.height > full_h:
+        raise ValueError("trimmed sprite placement is outside sourceSize")
+    canvas = Image.new("RGBA", (full_w, full_h), (0, 0, 0, 0))
+    canvas.alpha_composite(sprite, (x, y))
+    return canvas
 
 
 def main():
@@ -93,9 +140,11 @@ def main():
                     if w <= 0 or h <= 0 or x < 0 or y < 0 or x+w > atlas.width or y+h > atlas.height:
                         raise ValueError("frame rectangle is outside atlas bounds")
                     sprite = atlas.crop((x, y, x+w, y+h))
-                    rotated = bool(info.get("rotated", info.get("textureRotated", False)))
+                    rotated = plist_bool(info.get("rotated", info.get("textureRotated", False)))
                     if rotated:
                         sprite = sprite.rotate(90, expand=True)
+                    packed_size = list(sprite.size)
+                    sprite = restore_trimmed_canvas(sprite, info)
                     safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", frame_name)
                     output_name = f"{stem}__{safe_name}.png"
                     sprite.save(args.out / output_name)
@@ -104,6 +153,8 @@ def main():
                         "atlas": stem,
                         "file": output_name,
                         "atlas_rect": [x, y, w, h],
+                        "packed_size": packed_size,
+                        "output_size": list(sprite.size),
                         "rotated": rotated,
                         "sprite_source_size": info.get("spriteSourceSize"),
                         "source_size": info.get("sourceSize"),
