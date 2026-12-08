@@ -29,7 +29,7 @@ jobs:
           echo "SRC=$SRC" >> "$GITHUB_ENV"
           find "$SRC" -type f -print | sort > diagnostics/file-list.txt
           grep -RniE 'assets|asets|data/|convert_assets|\.png|\.jpg|\.wav|\.ogg|\.bin|\.dat' "$SRC" --exclude-dir=vendor > diagnostics/asset-references.txt || true
-          for f in README.md Makefile tools/convert_assets.py tools/build_psp.sh tools/gen_xmb_art.py src/graphics/Texture.cpp src/graphics/Texture.h src/graphics/Font.cpp src/graphics/Font.h src/graphics/StageParallax.cpp src/graphics/StageParallax.h src/core/Game.cpp src/core/Config.cpp config/physics.cfg config/stages.cfg config/vehicles.cfg; do
+          for f in README.md Makefile tools/convert_assets.py tools/build_psp.sh tools/gen_xmb_art.py tools/test_garage.cpp src/graphics/Texture.cpp src/graphics/Texture.h src/graphics/Font.cpp src/graphics/Font.h src/graphics/StageParallax.cpp src/graphics/StageParallax.h src/core/Game.cpp src/core/Game.h src/core/Config.cpp config/physics.cfg config/stages.cfg config/vehicles.cfg; do
             if [ -f "$SRC/$f" ]; then
               echo "===== $f =====" >> diagnostics/key-files.txt
               cat "$SRC/$f" >> diagnostics/key-files.txt
@@ -400,7 +400,7 @@ jobs:
           make_font_assets()
           for name in sorted(names):
               path = os.path.join(out, name)
-              if os.path.exists(path) and not name.lower().endswith("wide-button-bg.png"): continue
+              # Regenerate generated placeholders on every build so old blank/minimal icons are actually replaced.
               os.makedirs(os.path.dirname(path), exist_ok=True)
               low = name.lower()
               if low == "game-logo-hd.png":
