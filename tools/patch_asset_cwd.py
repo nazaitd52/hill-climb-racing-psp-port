@@ -8,7 +8,7 @@ src = path.read_text(encoding="utf-8")
 if "#include <pspinit.h>" not in src:
     src = src.replace(
         '#include <psppower.h>',
-        '#include <psppower.h>\n#include <pspinit.h>\n#include <pspiofilemgr.h>',
+        '#include <psppower.h>\n#include <pspinit.h>\n#include <pspiofilemgr.h>\n#include <string.h>',
         1,
     )
 
