@@ -1,6 +1,6 @@
 {
-  "_comment": "Template only. Replace frame filenames with exact entries from extracted_hcr/manifest.json. Do not guess frame names.",
+  "_comment": "Template only. Replace frame filenames with exact entries from extracted_hcr/manifest.json. This file is not auto-applied unless renamed to input/atlas-import-map.json.",
   "coin-icon.png": "coins__coins-gold-5.png",
   "car.png": "vehicles-0__automobile-main.png",
-  "car-icon-jeep.png": "car-icons-0__car-icon-jeep.jpg"
+  "car-icon-jeep.png": "car-icons-0__car-icon-jeep.jpg.png"
 }
