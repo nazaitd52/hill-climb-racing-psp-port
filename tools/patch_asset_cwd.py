@@ -13,9 +13,8 @@ if "#include <pspinit.h>" not in src:
     )
 
 anchor = "bool System::Init() {\n"
-patch = """bool System::Init() {
-    // XMB/ARK can launch an EBOOT from a folder whose name is chosen by the user.
-    // Resolve the executable's actual directory instead of assuming a fixed path.
+patch = r"""bool System::Init() {
+    // Resolve the executable's actual directory; do not assume a fixed folder name.
     const char* bootFile = sceKernelInitFileName();
     if (bootFile && bootFile[0]) {
         char appDir[256];
@@ -24,8 +23,19 @@ patch = """bool System::Init() {
             memcpy(appDir, bootFile, bootLen + 1);
             char* lastSlash = strrchr(appDir, '/');
             if (lastSlash) {
-                *lastSlash = '\\0';
-                int chdirResult = sceIoChdir(appDir);\n                FILE* log = fopen("hcr_asset_log.txt", "w");\n                if (log) {\n                    SceIoStat stat;\n                    memset(&stat, 0, sizeof(stat));\n                    fprintf(log, "EBOOT=%s\\nCHDIR=%s (%d)\\n", bootFile, appDir, chdirResult);\n                    int assetsOk = sceIoGetstat("assets/coin-icon.tex", &stat);\n                    fprintf(log, "coin-icon.tex=%d\\n", assetsOk);\n                    assetsOk = sceIoGetstat("assets/fonts/gamefont_0.tex", &stat);\n                    fprintf(log, "font-atlas.tex=%d\\n", assetsOk);\n                    fclose(log);\n                }
+                *lastSlash = '\0';
+                int chdirResult = sceIoChdir(appDir);
+                FILE* log = fopen("hcr_asset_log.txt", "w");
+                if (log) {
+                    SceIoStat stat;
+                    memset(&stat, 0, sizeof(stat));
+                    fprintf(log, "EBOOT=%s\nCHDIR=%s (%d)\n", bootFile, appDir, chdirResult);
+                    int assetsOk = sceIoGetstat("assets/coin-icon.tex", &stat);
+                    fprintf(log, "coin-icon.tex=%d\n", assetsOk);
+                    assetsOk = sceIoGetstat("assets/fonts/gamefont_0.tex", &stat);
+                    fprintf(log, "font-atlas.tex=%d\n", assetsOk);
+                    fclose(log);
+                }
             }
         }
     }
@@ -38,17 +48,17 @@ if "sceKernelInitFileName()" not in src:
 path.write_text(src, encoding="utf-8")
 print("PSP asset working directory now follows sceKernelInitFileName()")
 
-# Add a startup asset-load trace so a PSP test can identify missing files.
+# Trace individual texture loads to hcr_asset_log.txt on the PSP.
 tex_path = Path("src/graphics/Texture.cpp")
 if tex_path.exists():
     tex = tex_path.read_text(encoding="utf-8")
     if "HCR_AssetLoadTrace" not in tex:
         marker = "bool Texture::Load(const char* filepath) {"
-        helper = """#if defined(__PSP__)
+        helper = r"""#if defined(__PSP__)
 static void HCR_AssetLoadTrace(const char* path, const char* resolved, bool ok) {
     FILE* log = fopen("hcr_asset_log.txt", "a");
     if (log) {
-        fprintf(log, "%s | %s | %s\\n", ok ? "OK" : "FAIL",
+        fprintf(log, "%s | %s | %s\n", ok ? "OK" : "FAIL",
                 path ? path : "(null)", resolved ? resolved : "-");
         fclose(log);
     }
@@ -59,17 +69,16 @@ static void HCR_AssetLoadTrace(const char* path, const char* resolved, bool ok) 
         if marker not in tex:
             raise SystemExit("Texture::Load anchor not found")
         tex = tex.replace(marker, helper + marker, 1)
-        tex = tex.replace(
-            """    if (LoadTex(texPath)) {
+        old = r"""    if (LoadTex(texPath)) {
         return true;
     }
     if (strcmp(texPath, filepath) != 0 && LoadTex(filepath)) {
         return true;
     }
 
-    printf("Failed to load texture: %s\\n", texPath);
-    return false;""",
-            """    if (LoadTex(texPath)) {
+    printf("Failed to load texture: %s\n", texPath);
+    return false;"""
+        new = r"""    if (LoadTex(texPath)) {
         HCR_AssetLoadTrace(filepath, texPath, true);
         return true;
     }
@@ -79,8 +88,9 @@ static void HCR_AssetLoadTrace(const char* path, const char* resolved, bool ok) 
     }
 
     HCR_AssetLoadTrace(filepath, texPath, false);
-    printf("Failed to load texture: %s\\n", texPath);
-    return false;""",
-            1,
-        )
+    printf("Failed to load texture: %s\n", texPath);
+    return false;"""
+        if old not in tex:
+            raise SystemExit("Texture::Load PSP branch not found")
+        tex = tex.replace(old, new, 1)
         tex_path.write_text(tex, encoding="utf-8")
