@@ -51,7 +51,22 @@ static const char* TranslateUiText(const char* text) {
         {"MOUNTAIN","ГОРЫ"}, {"MUDPOOL","ГРЯЗЬ"},
         {"Countryside","Пригород"}, {"Desert","Пустыня"}, {"Arctic","Арктика"},
         {"Moon","Луна"}, {"Highway","Шоссе"}, {"Cave","Пещера"},
-        {"Mars","Марс"}, {"Forest","Лес"}, {"Mountain","Горы"}, {"Mudpool","Грязь"}
+        {"Mars","Марс"}, {"Forest","Лес"}, {"Mountain","Горы"}, {"Mudpool","Грязь"},
+        {"Hill Climber","ВНЕДОРОЖНИК"}, {"Motocross Bike","МОТОКРОСС"},
+        {"Monster Truck","МОНСТР-ТРАК"}, {"Race Car","ГОНОЧНАЯ МАШИНА"},
+        {"Tractor","ТРАКТОР"}, {"Hippie Van","ФУРГОН"},
+        {"Quad Bike","КВАДРОЦИКЛ"}, {"Tourist Bus","АВТОБУС"},
+        {"One Wheeler","МОНОКОЛЕСО"}, {"Finger Screw","ВИНТОВОЙ"},
+        {"Onewheeler","МОНОКОЛЕСО"}, {"Screw Finger","ВИНТОВОЙ"},
+        {"STAGE","КАРТА"}, {"VEHICLE","МАШИНА"}, {"TUNE","УЛУЧШЕНИЯ"},
+        {"BEST","РЕКОРД"}, {"EQUIPPED","УСТАНОВЛЕНО"}, {"LOCKED","ЗАКРЫТО"},
+        {"MAX","МАКС."}, {"START","СТАРТ"}, {"UNLOCK","ОТКРЫТЬ"},
+        {"PAUSED","ПАУЗА"}, {"RESUME","ПРОДОЛЖИТЬ"}, {"RETRY","ПОВТОРИТЬ"},
+        {"MUSIC","МУЗЫКА"}, {"SFX","ЗВУКИ"},
+        {"DRIVER DOWN","ВОДИТЕЛЬ ВЫБЫЛ"}, {"OUT OF FUEL","НЕТ ТОПЛИВА"},
+        {"NEW RECORD!","НОВЫЙ РЕКОРД!"}, {"TOTAL EARNED","ВСЕГО ЗАРАБОТАНО"},
+        {"COINS COLLECTED","СОБРАНО МОНЕТ"}, {"STUNT BONUS","ТРЮКИ"},
+        {"DISTANCE BONUS","ЗА ДИСТАНЦИЮ"}, {"PRESS ANY BUTTON","НАЖМИ КНОПКУ"}
     };
     for (unsigned int i = 0; i < sizeof(words)/sizeof(words[0]); ++i)
         if (strcmp(text, words[i].en) == 0) return words[i].ru;
