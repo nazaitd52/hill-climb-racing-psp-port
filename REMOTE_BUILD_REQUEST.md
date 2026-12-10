@@ -1,0 +1,1 @@
+Remote PSP build trigger. The workflow uses the pspdev/pspdev container, applies the PSP UV fix, and uploads EBOOT.PBP plus configuration as a GitHub Actions artifact. Original game assets remain local and are not uploaded to this public repository.
