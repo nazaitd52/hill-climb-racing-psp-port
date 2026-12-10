@@ -39,68 +39,30 @@ jobs:
           echo "===== TOP LEVEL =====" >> diagnostics/key-files.txt
           ls -la "$SRC" >> diagnostics/key-files.txt
 
-      - name: Import real game graphics (no placeholder fallback)
+      - name: Apply PSP UV rendering fix
         run: |
           set -eux
-          cd "$SRC"
-          XAPK="$GITHUB_WORKSPACE/input/hill-climb-racing.xapk"
-          MAP="$GITHUB_WORKSPACE/input/atlas-import-map.json"
-          if [ ! -f "$XAPK" ] || [ ! -f "$MAP" ]; then
-            echo "::error::Real graphics are required. Add your personal XAPK at input/hill-climb-racing.xapk and a complete input/atlas-import-map.json. Placeholder graphics are disabled."
-            exit 1
-          fi
-          python3 "$GITHUB_WORKSPACE/tools/extract_hcr_atlases.py" "$XAPK" --out "$GITHUB_WORKSPACE/extracted_hcr"
-          python3 "$GITHUB_WORKSPACE/tools/import_hcr_sprites.py" "$GITHUB_WORKSPACE/extracted_hcr" "$MAP" --assets assets
-          python3 - <<'PYASSETS'
-          import os
-          import convert_assets
-          required = ("assets",)
-          for folder in required:
-              if not os.path.isdir(folder):
-                  raise SystemExit("Imported assets folder is missing")
-          count = 0
-          for root, _, files in os.walk("assets"):
-              for name in files:
-                  if name.lower().endswith(".png"):
-                      path = os.path.join(root, name)
-                      convert_assets.convert_image_to_tex(path, os.path.splitext(path)[0] + ".tex")
-                      count += 1
-          if count == 0:
-              raise SystemExit("The asset map imported no PNG graphics")
-          print(f"Converted {count} imported PNG assets to PSP textures")
-          PYASSETS
-          python3 ../../tools/patch_russian_font.py
-          python3 ../../tools/patch_garage_ui.py
-          python3 ../../tools/patch_asset_cwd.py
-          python3 tools/convert_assets.py --help
+          python3 "$GITHUB_WORKSPACE/tools/apply_psp_uv_fix.py" "$SRC/src/graphics/Renderer2D.cpp"
+          grep -q 'texelU' "$SRC/src/graphics/Renderer2D.cpp"
 
-      - name: Build PSP game
+      - name: Build PSP game with installed PSPSDK
         run: |
           set -eux
           cd "$SRC"
-          chmod +x tools/build_psp.sh
+          command -v psp-gcc
+          psp-gcc --version
+          psp-config --pspsdk-path
           mkdir -p build-psp/xmb
-          python3 - <<'PY'
-          p="tools/gen_xmb_art.py"
-          s=open(p,encoding="utf-8").read()
-          old="""    # Centered game logo (~96x69) with drop shadow
-              logo_resized = logo_src.resize((96, 69), Image.Resampling.LANCZOS)
-              logo_shadowed, pad = make_drop_shadow(logo_resized, offset=(1, 2), blur=2, opacity=180)
-              lx = (w - logo_resized.width) // 2 - pad
-              ly = (h - logo_resized.height) // 2 - pad"""
-          new="""    # Preserve the full HILL RACING logo without stretching or clipping.
-              max_w, max_h = 128, 48
-              ratio = min(max_w / float(logo_src.width), max_h / float(logo_src.height))
-              logo_resized = logo_src.resize((int(logo_src.width * ratio), int(logo_src.height * ratio)), Image.Resampling.LANCZOS)
-              logo_shadowed, pad = make_drop_shadow(logo_resized, offset=(1, 2), blur=2, opacity=180)
-              lx = (w - logo_resized.width) // 2 - pad
-              ly = (h - logo_resized.height) // 2 - pad"""
-          if old not in s: raise SystemExit("XMB logo sizing block not found")
-          open(p,"w",encoding="utf-8").write(s.replace(old,new))
-          PY
-          python3 tools/gen_xmb_art.py build-psp/xmb
-          sh tools/build_psp.sh
-          find . -type f -name 'EBOOT.PBP' -o -type d -iname '*asset*' -o -type d -name data > "$GITHUB_WORKSPACE/diagnostics/build-output.txt"
+          PROCEDURAL_XMB=1 sh tools/build_psp.sh
+          test -s EBOOT.PBP
+          mkdir -p "$GITHUB_WORKSPACE/output/PSP/GAME/HR"
+          cp EBOOT.PBP "$GITHUB_WORKSPACE/output/PSP/GAME/HR/EBOOT.PBP"
+          cp -R config "$GITHUB_WORKSPACE/output/PSP/GAME/HR/"
+          cat > "$GITHUB_WORKSPACE/output/PSP/GAME/HR/BUILD_INFO_RU.txt" <<'EOF'
+HILL RACING PSP build with UV-coordinate rendering fix.
+This artifact includes EBOOT.PBP and config only.
+Copy the local assets directory into this folder before testing.
+EOF
 
       - name: Upload source diagnostics
         uses: actions/upload-artifact@v4
@@ -109,13 +71,9 @@ jobs:
           path: diagnostics/
           if-no-files-found: error
 
-      - name: Upload diagnostic build
+      - name: Upload PSP game package
         uses: actions/upload-artifact@v4
         with:
-          name: Hill-Climb-PSP-diagnostic
-          path: |
-            ${{ env.SRC }}/**/EBOOT.PBP
-            ${{ env.SRC }}/**/assets/**
-            ${{ env.SRC }}/**/config/**
-            ${{ env.SRC }}/**/data/**
-          if-no-files-found: warn
+          name: HILL-RACING-PSP-UV-FIX
+          path: output/PSP/GAME/HR/
+          if-no-files-found: error
