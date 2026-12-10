@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/psp-remote-build.yml'
       - 'tools/apply_psp_uv_fix.py'
+      - 'tools/apply_russian_ui.py'
       - 'REMOTE_BUILD_REQUEST.md'
   workflow_dispatch:
 
@@ -34,6 +35,7 @@ jobs:
           test -n "$SRC"
           python3 tools/apply_psp_uv_fix.py "$SRC/src/graphics/Renderer2D.cpp"
           grep -q 'texelU' "$SRC/src/graphics/Renderer2D.cpp"
+          python3 tools/apply_russian_ui.py "$SRC"
           echo "SRC=$SRC" >> "$GITHUB_ENV"
       - name: Compile PSP EBOOT
         run: |
