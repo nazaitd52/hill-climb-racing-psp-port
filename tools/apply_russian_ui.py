@@ -61,7 +61,7 @@ if missing:
 
 font = root / 'assets/fonts/gamefont.fnt'
 if font.exists():
-    ids = {int(x) for x in re.findall(r'char id=(\\d+)', font.read_text(encoding='latin1'))}
+    ids = {int(x) for x in re.findall(r'char id=(\d+)', font.read_text(encoding='latin1'))}
     absent = sorted({b for value in translations.values() for b in value.encode('cp1251') if b >= 128 and b not in ids})
     if absent:
         raise SystemExit('Font lacks CP1251 glyph IDs: ' + ','.join(map(str, absent)))
