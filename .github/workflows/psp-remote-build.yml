@@ -1,0 +1,59 @@
+name: PSP remote build (UV fix)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/psp-remote-build.yml'
+      - 'tools/apply_psp_uv_fix.py'
+      - 'REMOTE_BUILD_REQUEST.md'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packaging tools
+        run: |
+          apk add --no-cache python3 py3-pillow unzip
+      - name: Verify PSP toolchain
+        run: |
+          set -eux
+          command -v psp-gcc
+          psp-gcc --version
+          psp-config --pspsdk-path
+      - name: Extract and patch source
+        run: |
+          set -eux
+          mkdir -p work output
+          unzip -q hill-climb-racing-psp-main.zip -d work
+          SRC="$(find work -name Makefile -print -quit | xargs dirname)"
+          test -n "$SRC"
+          python3 tools/apply_psp_uv_fix.py "$SRC/src/graphics/Renderer2D.cpp"
+          grep -q 'texelU' "$SRC/src/graphics/Renderer2D.cpp"
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+      - name: Compile PSP EBOOT
+        run: |
+          set -eux
+          cd "$SRC"
+          mkdir -p build-psp/xmb
+          PROCEDURAL_XMB=1 sh tools/build_psp.sh
+          test -s EBOOT.PBP
+          mkdir -p "$GITHUB_WORKSPACE/output/PSP/GAME/HR"
+          cp EBOOT.PBP "$GITHUB_WORKSPACE/output/PSP/GAME/HR/EBOOT.PBP"
+          cp -R config "$GITHUB_WORKSPACE/output/PSP/GAME/HR/"
+          cat > "$GITHUB_WORKSPACE/output/PSP/GAME/HR/BUILD_INFO_RU.txt" <<'EOF'
+PSP remote build with PSP UV-coordinate fix.
+This artifact contains EBOOT.PBP and game configuration only.
+Copy the assets folder from your locally prepared HILL RACING asset pack
+into PSP/GAME/HR/assets before testing.
+EOF
+      - name: Upload compiled EBOOT
+        uses: actions/upload-artifact@v4
+        with:
+          name: HILL-RACING-PSP-EBOOT-UV-FIX
+          path: output/PSP/GAME/HR/
+          if-no-files-found: error
