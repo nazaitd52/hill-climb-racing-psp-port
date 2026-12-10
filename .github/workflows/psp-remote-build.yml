@@ -42,18 +42,18 @@ jobs:
           mkdir -p build-psp/xmb
           PROCEDURAL_XMB=1 sh tools/build_psp.sh
           test -s EBOOT.PBP
-          mkdir -p "$GITHUB_WORKSPACE/output/PSP/GAME/HR"
-          cp EBOOT.PBP "$GITHUB_WORKSPACE/output/PSP/GAME/HR/EBOOT.PBP"
-          cp -R config "$GITHUB_WORKSPACE/output/PSP/GAME/HR/"
-          cat > "$GITHUB_WORKSPACE/output/PSP/GAME/HR/BUILD_INFO_RU.txt" <<'EOF'
+          mkdir -p "$GITHUB_WORKSPACE/output/PSP/GAME/HCR"
+          cp EBOOT.PBP "$GITHUB_WORKSPACE/output/PSP/GAME/HCR/EBOOT.PBP"
+          cp -R config "$GITHUB_WORKSPACE/output/PSP/GAME/HCR/"
+          cat > "$GITHUB_WORKSPACE/output/PSP/GAME/HCR/BUILD_INFO_RU.txt" <<'EOF'
 PSP remote build with PSP UV-coordinate fix.
 This artifact contains EBOOT.PBP and game configuration only.
 Copy the assets folder from your locally prepared HILL RACING asset pack
-into PSP/GAME/HR/assets before testing.
+into PSP/GAME/HCR/assets before testing.
 EOF
       - name: Upload compiled EBOOT
         uses: actions/upload-artifact@v4
         with:
           name: HILL-RACING-PSP-EBOOT-UV-FIX
-          path: output/PSP/GAME/HR/
+          path: output/PSP/GAME/HCR/
           if-no-files-found: error
